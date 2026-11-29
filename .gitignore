@@ -1,0 +1,6 @@
+# Generated / local-only — do not upload to GitHub
+.venv/
+__pycache__/
+*.pyc
+*.zip
+drone_security.db

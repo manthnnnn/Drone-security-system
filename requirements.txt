@@ -1,0 +1,7 @@
+# The prototype itself needs nothing beyond the Python 3.10+ standard library.
+# (No dependencies to install: sqlite3, argparse, unittest are all built in.)
+
+# Optional — only needed to regenerate the design artifacts, not to run the agent:
+#   matplotlib   (regenerate architecture.png:  python3 make_diagram.py)
+#   reportlab    (regenerate report.pdf:  .venv/bin/python build_report.py)
+# The venv in .venv/ already has reportlab installed for this purpose.

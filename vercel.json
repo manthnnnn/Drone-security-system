@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/", "destination": "/api/index?__route=/" },
+    { "source": "/index.html", "destination": "/api/index?__route=/" },
+    { "source": "/api/overview", "destination": "/api/index?__route=/api/overview" },
+    { "source": "/api/frames", "destination": "/api/index?__route=/api/frames" },
+    { "source": "/api/tracks", "destination": "/api/index?__route=/api/tracks" },
+    { "source": "/api/events", "destination": "/api/index?__route=/api/events" },
+    { "source": "/api/ask", "destination": "/api/index?__route=/api/ask" }
+  ]
+}
