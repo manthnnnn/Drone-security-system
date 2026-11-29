@@ -1,0 +1,9 @@
+# Enforce LF line endings for shell scripts and cross-platform text files
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.png binary
+*.pdf binary
