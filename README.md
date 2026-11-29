@@ -1,204 +1,262 @@
-# Drone Security Analyst Agent — FlytBase AI Engineer Assignment
+<div align="center">
 
-A working prototype of a Drone Security Analyst Agent for a docked drone that
-monitors one fixed property every day. The agent watches the drone's video and
-telemetry, logs the objects and events it sees, raises real-time security
-alerts, and stores every frame in a searchable index — so the owner can ask
-"show all truck events" or "what happened at the main gate?" at any time.
+<img src="docs/banner.png" alt="FlytBase Drone Security Analyst Agent Banner" width="100%" />
 
-Built by Manthan Kadam (B.Sc. AI & ML, 2024–2027) for the FlytBase Agentic AI
-Engineer assignment. Deadline: 30 November 2026, 12:28 am IST.
+<br />
+
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Standard%20Library%20Only-0D9488?style=for-the-badge)](#quick-start)
+[![Tests](https://img.shields.io/badge/Tests-42%2F42%20Passing-10B981?style=for-the-badge&logo=pytest&logoColor=white)](TESTING.md)
+[![CI](https://img.shields.io/github/actions/workflow/status/manthnnnn/flytbase/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/manthnnnn/flytbase/actions)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel%20Serverless-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/new/clone?repository-url=https://github.com/manthnnnn/flytbase)
+
+<br />
+
+**A working Drone Security Analyst Agent prototype for a docked autonomous property drone.**<br />
+Watches simulated video captions & live telemetry, tracks recurring subjects across the day, enforces cooldown-aware security rules, indexes every frame in SQLite for natural-language Q&A, and serves a FlytBase-branded Live Patrol Console.
+
+<br />
+
+[Overview](#overview) &bull;
+[Patrol Timeline](#24-hour-patrol-timeline) &bull;
+[Architecture](#system-architecture) &bull;
+[Live Console & API](#live-patrol-console--api) &bull;
+[Quick Start](#quick-start) &bull;
+[Deploy to Vercel](#deploy-to-vercel) &bull;
+[Tests](#testing--verification) &bull;
+[Docs](#documentation--artifacts)
+
+</div>
 
 ---
 
-## Feature spec
+## Overview
 
-**Value to property owners:** a docked drone already flies the same patrol
-every day, but nobody watches 24 hours of video. This agent watches it
-instead — it notices the things a person would miss at 2 am, keeps a
-searchable record of everything that happened, and only interrupts the owner
-when something actually needs attention.
+A docked drone already flies the same property patrol every day—but nobody watches 24 hours of video. This agent watches it instead: it notices unusual activity at 2:00 AM, suppresses alert spam with per-rule cooldowns, links repeat sightings into unified tracks, and indexes every frame into SQLite so an owner can ask plain-English questions hours later.
 
-**Key requirements**
+Built by **Manthan Kadam** *(B.Sc. AI & ML, 2024–2027)* for the **FlytBase Agentic AI Engineer Assignment**.
 
-1. **See and remember.** Every frame is analysed for objects and events
-   (vehicles, people, animals) and logged with its time and place.
-2. **Alert only when it matters.** A fixed set of security rules fires
-   real-time alerts (a person at the gate at midnight, an unknown vehicle
-   after hours) — with cooldowns, so one lingering situation never spams the
-   owner with the same alert.
-3. **Ask it anything later.** Every frame is indexed in a database, so the
-   owner can query by time, object or place, and ask follow-up questions in
-   plain English.
+### Key Capabilities
 
-**Tracking — the agent follows subjects through the day.** The same label
-seen again within 6 hours is one track, not a new subject: the person at the
-gate at 00:01 and 00:12 is one loitering incident, the dark SUV at 21:05 and
-23:30 is one unknown vehicle that stayed, and the blue Ford F150 at 07:30
-and 12:00 is one vehicle that returned. The day has 17 tracks, 5 of them
-seen more than once. The resident car at 08:00 and 16:45 is correctly two
-tracks — the gap is over 6 hours, so those are two separate visits. See
-`drone_agent.py tracks` or the "Tracked subjects" panel on the dashboard.
+| Capability | What It Does | Verified Day Output |
+|---|---|---|
+| **See & Remember** | Joins each frame caption with altitude, battery, GPS, timestamp, and zone; parses structured detections (`type`, `label`, `confidence`). | **27 frames** watched, **22 objects** logged |
+| **Alert Without Spam** | Evaluates data-driven rules (`ALERT_RULES`) with per-`(rule, location)` cooldowns so one lingering incident never floods alerts. | **3 alerts** raised (**2 HIGH**, **1 MEDIUM**) |
+| **Cross-Frame Tracking** | Links detections sharing a label within `TRACK_GAP_MIN = 360` (6 hours) into a single subject track. | **17 tracks** total (**5** seen more than once) |
+| **Searchable Frame Index** | Persists `frames`, `events`, `alerts`, and `tracks` in SQLite; supports exact filters + natural-language `ask()` & daily `summarize()`. | `"blue Ford F150 entered 2 times today"` |
+| **Live Patrol Console** | FlytBase-themed web console (`dashboard.py` & Vercel `api/index.py`) with interactive SVG map, 27-frame replay, track timelines, and Q&A. | **6 HTTP endpoints**, 0 pip installs |
 
-## Quick start
+---
 
-No installs. Python 3.10+ standard library only.
+## 24-Hour Patrol Timeline
+
+Every point below is generated directly from running `DroneSecurityAgent` across the 27 simulated frames (`00:01` to `23:55` IST):
+
+<div align="center">
+  <img src="docs/patrol-timeline.png" alt="24-Hour Drone Patrol Timeline and Telemetry Profile" width="100%" />
+</div>
+
+### Key Incidents & Tracks Captured
+
+| Time | Zone | Event / Subject | System Outcome |
+|---|---|---|---|
+| `00:01` | `main gate` | Person standing near gate at night | **`ALERT [HIGH]`** — `loitering_night_gate` (Track #1 started) |
+| `00:12` | `main gate` | Same person still looking around | Logged on Track #1 (`sighting #2`) — **suppressed by 30-min cooldown** |
+| `06:10` & `06:25` | `main gate` → `garage` | White delivery van + driver | Logged on Track #3 (known delivery vehicle — no alert) |
+| `07:30` & `12:00` | `garage` | Blue Ford F150 arrives & returns | Logged on Track #5 (`sighting #2`) — known vehicle |
+| `08:00` & `16:45` | `main gate` | White sedan (resident car) | Correctly split into **2 tracks** (#6 & #11 — 8h 45m gap > 6h threshold) |
+| `21:05` & `23:30` | `main gate` | Unknown dark SUV after hours | **`ALERT [MEDIUM]`** at `21:05` on Track #16; `23:30` **suppressed by 180-min cooldown** |
+| `22:10` | `driveway` | Person walking near garage in the dark | **`ALERT [HIGH]`** — `person_night_garage` (Track #17) |
+
+---
+
+## System Architecture
+
+<div align="center">
+  <img src="architecture.png" alt="FlytBase Drone Security Analyst Agent System Architecture" width="76%" />
+</div>
+
+### Pipeline Flow
+
+```mermaid
+flowchart LR
+    A["Docked Drone<br/>27 Frames + Telemetry"] --> B["Ingestion<br/>Join Caption + GPS/Alt/Batt"]
+    B --> C["Perception<br/>detect_objects()"]
+    C --> D1["Event Logger<br/>events table"]
+    C --> D2["Alert Engine<br/>Rules + Cooldowns"]
+    C --> D3["Subject Tracker<br/>6h Gap Linking"]
+    D1 & D2 & D3 --> E[("SQLite Frame Index<br/>frames · events · alerts · tracks")]
+    E --> F1["CLI & Q&A<br/>drone_agent.py"]
+    E --> F2["Live Patrol Console<br/>dashboard.py / Vercel"]
+```
+
+### Security Alert Rules (`ALERT_RULES` in `drone_agent.py`)
+
+| Rule ID | Severity | Trigger Condition | Cooldown |
+|---|---|---|---|
+| `loitering_night_gate` | **HIGH** | `person` detected at `main gate` between `22:00–05:00` | `30 min` |
+| `person_night_garage` | **HIGH** | `person` detected at `garage` or `driveway` between `22:00–05:00` | `30 min` |
+| `unknown_vehicle_after_hours` | **MEDIUM** | `vehicle` not in `KNOWN_VEHICLES` between `21:00–06:00` | `180 min` |
+
+Known vehicles (`white sedan (resident car)`, `blue Ford F150`, `white delivery van`, `courier motorbike`, `delivery scooter`) never trigger the unknown-vehicle rule, and daytime activity (`gardener`, `children`, `courier`, `dog walker`) never triggers night rules.
+
+---
+
+## Live Patrol Console & API
+
+The web console ([dashboard.py](dashboard.py)) runs entirely on Python's standard library (`http.server` + `sqlite3`) with a FlytBase-branded iOS frosted-glass UI:
+
+- **Interactive Property Patrol Map** — SVG schematic (`main gate`, `driveway`, `garage`, `garden`, `perimeter`) with smooth drone movement and animated alert rings.
+- **27-Frame Day Replay** — Play, pause, step (`‹` / `›`), scrub timeline, and adjust playback speed (`1×`, `2×`, `4×`).
+- **Live Feed & Telemetry** — Frame VLM caption, color-coded detection chips (`person`, `vehicle`, `animal`), altitude, battery, and GPS coordinates.
+- **Interactive Alerts & Tracked Subjects** — Click any alert or multi-sighting track card to jump the replay straight to that frame.
+- **Filterable Events Log & Plain-English Q&A** — Search by object/location and query the SQLite index directly from the browser.
+
+### REST API Endpoints
+
+| Endpoint | Description |
+|---|---|
+| `GET /` | Serves the Live Patrol Console HTML page |
+| `GET /api/overview` | Summary stats (`27` frames, `22` events, `3` alerts, `2` HIGH), multi-sighting tracks, object counts, and day summary |
+| `GET /api/frames` | Full 27-frame timeline with joined detections and alerts |
+| `GET /api/tracks` | All 17 tracked subjects with sighting timelines and linked alerts |
+| `GET /api/events?object=&location=&from=&to=` | Filterable event index matching CLI `query` |
+| `GET /api/ask?q=...` | Natural-language Q&A answered directly from the SQLite index |
+
+---
+
+## Quick Start
+
+**Zero external dependencies.** Requires only Python 3.10+.
+
+### Run Locally (Windows PowerShell / macOS / Linux)
 
 ```bash
-python3 drone_agent.py run        # process the simulated day
-python3 drone_agent.py alerts     # list the alerts
-python3 drone_agent.py tracks     # tracked subjects: who came back, who stayed
-python3 drone_agent.py summary    # one-paragraph day summary
-python3 drone_agent.py query --object "Ford F150"
-python3 drone_agent.py ask "How many times did the blue Ford F150 enter?"
-python3 dashboard.py              # live patrol console at http://localhost:8000
-python3 test_agent.py             # run the 42 tests
+# 1. Clone the repository
+git clone https://github.com/manthnnnn/flytbase.git
+cd flytbase
+
+# 2. Process the simulated day into SQLite
+python drone_agent.py run
+
+# 3. Inspect alerts, tracked subjects, and daily summary
+python drone_agent.py alerts
+python drone_agent.py tracks
+python drone_agent.py summary
+
+# 4. Query the frame index & ask plain-English questions
+python drone_agent.py query --object "Ford F150"
+python drone_agent.py ask "How many times did the blue Ford F150 enter?"
+python drone_agent.py ask "Track the dark SUV"
+
+# 5. Launch the Live Patrol Console at http://localhost:8000
+python dashboard.py
+
+# 6. Run the full 42-test automated suite
+python test_agent.py
 ```
 
-`run_demo.sh` runs the whole demo in one go (day + queries + tests +
-dashboard check) — handy while recording the demo video.
+<details>
+<summary><strong>Expected CLI Output (Actual Run)</strong></summary>
 
-## The dashboard — live patrol console
+```text
+$ python drone_agent.py alerts
+[HIGH] 00:01 main gate: Person loitering at main gate, 00:01.
+[MEDIUM] 21:05 main gate: Unknown vehicle after hours at main gate, 21:05.
+[HIGH] 22:10 driveway: Person near garage at night, 22:10.
+(3 alert(s))
 
-`python3 dashboard.py` opens a web console at
-**http://localhost:8000** — the same agent, shown the way an owner would
-want to see it. No installs, standard library only.
+$ python drone_agent.py query --object "Ford F150"
+07:30  garage      blue Ford F150 (vehicle) — First sighting today
+12:00  garage      blue Ford F150 (vehicle) — Seen again today (sighting #2)
+(2 event(s))
 
-- **Patrol map** — a schematic of the property (main gate, driveway,
-  garage, garden, perimeter) with the drone marker moving between
-  locations, and a pulsing ring wherever an alert fired.
-- **Live feed** — the current frame's VLM caption, the objects detected in
-  it, and live telemetry (altitude, battery, GPS).
-- **Replay the day** — play, pause, change speed, or scrub through all 27
-  frames, 00:01 to 23:55.
-- **Alerts** — all 3 alerts with severity colours; click one to jump the
-  replay to that exact frame.
-- **Tracked subjects** — the 5 subjects seen more than once, each with its
-  full timeline and any alerts it raised; click one to jump to its first
-  sighting.
-- **Events log** — every logged object, filterable by object or location.
-- **Ask the agent** — type a plain-English question, get the answer from
-  the index, right in the page.
-- **Day summary** — the same summary the CLI prints.
-
-Every number on the page comes from the SQLite index the pipeline built —
-the dashboard invents nothing. API: `/api/overview`, `/api/frames`,
-`/api/events`, `/api/ask` (see `ARCHITECTURE.md`, section 6).
-
-## What the prototype actually did (real output)
-
-One simulated day: **27 frames, 22 objects logged, 3 alerts (2 HIGH).**
-
-```
-!! ALERT [HIGH]:   Person loitering at main gate, 00:01.
-!! ALERT [MEDIUM]: Unknown vehicle after hours at main gate, 21:05.
-!! ALERT [HIGH]:   Person near garage at night, 22:10.
-```
-
-And the repeated-visitor case from the brief works too:
-
-```
-$ python3 drone_agent.py query --object "Ford F150"
-07:30  garage  blue Ford F150 (vehicle) — First sighting today
-12:00  garage  blue Ford F150 (vehicle) — Seen again today (sighting #2)
-
-$ python3 drone_agent.py ask "How many times did the blue Ford F150 enter?"
+$ python drone_agent.py ask "How many times did the blue Ford F150 enter?"
 The blue Ford F150 entered 2 times today.
 ```
 
-Full results, test list and verification are in `TESTING.md`. The full write-up
-is in `report.pdf` (and `report.md`).
+</details>
 
-## How it works
+On Linux/macOS/Git Bash, `./run_demo.sh` runs the full day, queries, tests, and dashboard smoke check in one command.
 
+---
+
+## Deploy to Vercel
+
+This repository is pre-configured for serverless deployment on **Vercel**:
+
+- [`api/index.py`](api/index.py) — Exposes `handler(DashboardHandler)` backed by an in-memory SQLite database (`build_agent(":memory:")`), avoiding read-only filesystem errors on serverless instances.
+- [`vercel.json`](vercel.json) — Maps `/` and all `/api/*` endpoints (`/api/overview`, `/api/frames`, `/api/tracks`, `/api/events`, `/api/ask`) cleanly to `/api/index` while preserving query strings.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/manthnnnn/flytbase)
+
+Or via Vercel CLI:
+
+```bash
+npm i -g vercel
+vercel --prod
 ```
-Drone (video + telemetry)
-   -> Ingestion (join frame + telemetry)
-   -> Perception: simulated VLM caption -> detect_objects()
-   -> Event Logger  +  Alert Engine (rules + cooldowns)
-   -> SQLite Frame Index (frames / events / alerts)
-   -> Query, Q&A & Daily Summary
+
+---
+
+## Testing & Verification
+
+All **42 automated tests** in [`test_agent.py`](test_agent.py) run in isolated temporary SQLite databases (no mocks on the dashboard—`TestDashboard` spins up a real `HTTPServer` on an ephemeral port and tests live HTTP responses):
+
+| Test Suite | Count | Coverage |
+|---|---|---|
+| `TestEventLogging` | 6 | F150 sightings, empty frames, 27-frame indexing, detector precision |
+| `TestAlerts` | 7 | Midnight HIGH alert, 30m/180m cooldowns, daytime safety, after-hours SUV |
+| `TestIndexQueries` | 5 | Object, time-range, location, combined filters, empty query handling |
+| `TestSummaryAndQA` | 7 | Daily summary counts, all Q&A patterns, safe fallback on unknown questions |
+| `TestDynamicInputs` | 3 | Unseen emergency frames (3:00 AM intruder, unseen pickup truck detection) |
+| `TestPersistence` | 2 | SQLite persistence across connection close/reopen, night-hour boundaries |
+| `TestTracking` | 6 | 6-hour track linking, multi-visit splits, alert linkage |
+| `TestDashboard` | 6 | Live HTTP checks for `/`, `/api/overview`, `/api/frames`, `/api/events`, `/api/ask`, `/api/tracks` |
+
+Full test logs and two real bugs caught & fixed during QA are documented in [`TESTING.md`](TESTING.md).
+
+---
+
+## Repository Structure
+
+```text
+flytbase/
+├── api/
+│   └── index.py               # Vercel serverless entrypoint (in-memory SQLite)
+├── docs/
+│   ├── banner.png             # Repository hero banner
+│   └── patrol-timeline.png    # 24h patrol & telemetry visualization
+├── .github/workflows/
+│   └── ci.yml                 # Automated CI: 42 tests + Vercel handler check
+├── drone_agent.py             # Core pipeline: perception, tracking, alerts, SQLite index, Q&A, CLI
+├── dashboard.py               # Live Patrol Console (HTML/CSS/JS + HTTP server)
+├── simulation.py              # 27 simulated frames with VLM captions, telemetry & known vehicles
+├── test_agent.py              # 42 automated unit & integration tests
+├── vercel.json                # Vercel URL rewrites for root & /api/* routes
+├── architecture.png           # System architecture diagram
+├── make_diagram.py            # Regenerates architecture.png (requires matplotlib)
+├── build_report.py            # Regenerates report.pdf from report.md (requires reportlab)
+├── run_demo.sh                # One-command bash demo runner
+├── ARCHITECTURE.md            # Detailed pipeline, schema & design decisions
+├── TESTING.md                 # Full test matrix & QA findings
+├── report.md / report.pdf     # Complete assignment report
+└── voiceover_script.md        # Demo video voiceover script outline
 ```
 
-See `ARCHITECTURE.md` and `architecture.png` for the full diagram, the
-database schema and the rule table.
+---
 
-### Alert rules
+## Honest Engineering Boundaries & AI Tooling
 
-| Rule | Severity | Fires when | Cooldown |
-|---|---|---|---|
-| `loitering_night_gate` | HIGH | Person at the main gate, 22:00–05:00 | 30 min |
-| `person_night_garage` | HIGH | Person at the garage/driveway, 22:00–05:00 | 30 min |
-| `unknown_vehicle_after_hours` | MEDIUM | Unknown vehicle, 21:00–06:00 | 180 min |
+- **Simulated Perception**: No live vision model runs in this prototype. Each frame in [`simulation.py`](simulation.py) holds a VLM-style caption, and `detect_objects()` parses structured `(type, label, confidence)` detections from it. In production, only `detect_objects()` is swapped for **BLIP + CLIP** (or **YOLO-World**); all tracking, alerting, SQLite indexing, and UI code stay unchanged.
+- **Confidence & Alert Delivery**: Detection confidence is a fixed `0.90` placeholder, and alerts are persisted in SQLite (`alerts` table) as the integration hook for SMS/push/Slack notifications.
+- **AI-Assisted Workflow**: Built iteratively with AI coding assistants (Muse for initial pipeline/rules/test scaffolding; Antigravity for UI polish, Vercel serverless adaptation, automated verification, and documentation refinement). All architecture choices, rule tuning, bug fixes, and final verification were reviewed and tested directly.
 
-Known vehicles (resident car, blue Ford F150, regular deliveries) never trigger
-the unknown-vehicle rule. Daytime people (gardener, children, courier, dog
-walker) never trigger a night rule.
+---
 
-## Project layout
+## Documentation & Artifacts
 
-| File | What it is |
-|---|---|
-| `drone_agent.py` | The agent: perception, event logging, alert engine, SQLite index, Q&A, CLI |
-| `dashboard.py` | Live patrol console: patrol map, live feed, day replay, alerts, events log, ask box — standard library only |
-| `simulation.py` | The simulated day: 27 frames with captions + telemetry, known vehicles |
-| `test_agent.py` | 42 tests (event logging, alerts, tracking, queries, summary/Q&A, persistence, dashboard) |
-| `architecture.png` / `ARCHITECTURE.md` | Design artifacts: diagram, data flow, DB schema, rules |
-| `TESTING.md` | Testing documentation: what was tested, real results |
-| `report.pdf` / `report.md` | The assignment report |
-| `voiceover_script.md` | Script outline for the demo video |
-| `make_diagram.py` | Regenerates `architecture.png` (needs matplotlib) |
-| `build_report.py` | Regenerates `report.pdf` (needs reportlab, see below) |
-| `run_demo.sh` | One-command demo: day + queries + tests |
-
-## Honest note on simulated perception
-
-There is no real vision model in this prototype, and nothing here pretends
-there is. Each frame is a text caption — exactly the output a vision-language
-model would produce — and `detect_objects()` turns that caption into
-structured detections. In production, only that one function is swapped for a
-real model (BLIP for captioning + CLIP for zero-shot classification, or a
-detector such as YOLO-World). Everything downstream consumes (object,
-confidence) pairs, so the pipeline does not change. The confidence stored per
-detection (0.90) is a fixed placeholder; a real model would supply its own.
-The report explains why CLIP/BLIP were not run here: no GPU and no model
-download in a prototype whose real work is the pipeline, the rules and the
-index — and the assignment itself allows simulated frames.
-
-## AI tools used
-
-This prototype was built with the help of an AI coding assistant (Muse, an
-AI agent). It generated the first draft of the pipeline code, the alert-rule
-structure and the test list, and I (Manthan) reviewed, corrected and tested
-every part — including catching and fixing a real detector bug the first run
-exposed (a "courier motorbike" frame was wrongly logging a person). The
-feature spec, the architecture, the alert rules and the design decisions are
-mine; the assistant sped up the typing, not the thinking. Details and the
-full story are in `report.pdf`, section 7.
-
-## Demo video
-
-Record a screen recording of the dashboard (open http://localhost:8000 in
-the browser) and the terminal (`run_demo.sh`), and talk over it. The full
-script outline — what to show, what to say, in what order — is in
-`voiceover_script.md`. The video **must** have a voiceover.
-
-## Submission checklist (my steps, not done by the agent)
-
-- [ ] Create a **private** GitHub repo, upload everything in this folder
-- [ ] Add **assignments@flytbase.com** as a contributor to the repo
-- [ ] Record the demo video with voiceover (`voiceover_script.md`)
-- [ ] Submit via https://eval.lifeatflytbase.com/assignment/67f37bb9-0637-4c10-86bc-ada13ce2f27c
-      before **Monday 30 November 2026, 12:28 am IST**
-- [ ] Attach the video link and `report.pdf` with the submission
-
-## Limitations (stated plainly)
-
-- Perception is simulated (captions, not pixels) — see the note above.
-- One fixed property, one simulated day, 27 frames. The pipeline handles any
-  number of frames, but it has only been run on this day.
-- Alerts are printed and stored, and shown live on the dashboard — but not
-  sent anywhere (no SMS/push integration in the prototype — the alert rows
-  in SQLite are the integration point).
-- The Q&A answers only the question patterns in `ask()`; anything else gets
-  a list of questions it can answer.
+- **[`ARCHITECTURE.md`](ARCHITECTURE.md)** — Pipeline walkthrough, SQLite schema, rule design, and trade-offs
+- **[`TESTING.md`](TESTING.md)** — 42-test breakdown, manual QA checks, and bugs caught
+- **[`report.pdf`](report.pdf)** ([`report.md`](report.md)) — Formal FlytBase AI Engineer assignment report
+- **[`voiceover_script.md`](voiceover_script.md)** — Timestamped walkthrough script for the demo video
