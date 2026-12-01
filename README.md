@@ -7,7 +7,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Standard%20Library%20Only-0D9488?style=flat-square)](#quick-start)
 [![Tests](https://img.shields.io/badge/Tests-42%2F42%20Passing-10B981?style=flat-square)](TESTING.md)
-[![CI](https://img.shields.io/github/actions/workflow/status/manthnnnn/flytbase/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/manthnnnn/flytbase/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/manthnnnn/Drone-security-system/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/manthnnnn/Drone-security-system/actions)
 [![Vercel Ready](https://img.shields.io/badge/Deploy-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](#deploy-to-vercel)
 
 <p>
@@ -115,8 +115,8 @@ Requires **Python 3.10+** only — no `pip install` needed.
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/manthnnnn/flytbase.git
-cd flytbase
+git clone https://github.com/manthnnnn/Drone-security-system.git
+cd Drone-security-system
 
 # 2. Launch the Live Patrol Console (http://localhost:8000)
 python dashboard.py
@@ -157,14 +157,14 @@ On macOS / Linux / Git Bash, `./run_demo.sh` runs the full day, queries, tests, 
 
 Pre-configured for serverless Python deployment via [`api/index.py`](api/index.py) (using in-memory SQLite for read-only serverless environments) and [`vercel.json`](vercel.json):
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/manthnnnn/flytbase)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/manthnnnn/Drone-security-system)
 
 ---
 
 ## Project Files
 
 ```text
-flytbase/
+Drone-security-system/
 ├── drone_agent.py         # Core agent: perception, tracking, alert rules, SQLite index, Q&A, CLI
 ├── dashboard.py           # Live Patrol Console UI + local HTTP server
 ├── simulation.py          # 27 simulated patrol frames, telemetry, and known vehicles
